@@ -129,6 +129,43 @@ describe("manual source and agent authorization", () => {
     vi.stubEnv("MCP_OWNER_CLERK_ID", "");
     await expect(issue()).rejects.toThrow("restricted");
   });
+  it("allowlisted verified emails can issue keys, and removing the email stops them", async () => {
+    const { t } = fixture();
+    vi.stubEnv("MCP_ALLOWED_EMAILS", " Friend@Example.com , other@example.com");
+    const friend = t.withIdentity({
+      subject: "friend",
+      email: "friend@example.COM",
+      emailVerified: true,
+    });
+    const unverified = t.withIdentity({
+      subject: "sneaky",
+      email: "other@example.com",
+      emailVerified: false,
+    });
+    const keyPayload = JSON.stringify({
+      label: "Agent",
+      keyHash,
+      prefix: secret.slice(0, 12),
+      expiresAt: Date.now() + 86400000,
+    });
+    await expect(
+      unverified.mutation(app.api.workspace.issueKey, { payload: keyPayload }),
+    ).rejects.toThrow("restricted");
+    await friend.mutation(app.api.workspace.issueKey, { payload: keyPayload });
+    expect(await friend.query(app.api.workspace.keys, {})).toHaveLength(1);
+    const authenticate = () =>
+      t.mutation(app.api.workspace.agentRead, {
+        apiKey: secret,
+        op: "authenticate",
+        payload: "{}",
+      });
+    expect(await authenticate()).toEqual({ owner: "friend" });
+    vi.stubEnv("MCP_ALLOWED_EMAILS", "other@example.com");
+    await expect(authenticate()).rejects.toThrow("Invalid or expired");
+    await expect(friend.query(app.api.workspace.keys, {})).rejects.toThrow(
+      "restricted",
+    );
+  });
   it("stores only the key hash and never accepts the stored hash as a credential", async () => {
     const { t, owner, issue, read } = fixture();
     await issue();

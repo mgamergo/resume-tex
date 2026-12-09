@@ -10,7 +10,7 @@ Create a Clerk application and activate its Convex integration. Configure the ap
 
 Create the corresponding Convex development deployment and configure its public URL in Infisical. Push the repository's Convex schema/functions to that development deployment using Convex's CLI after account sign-in. The backend must validate the Clerk issuer and `convex` audience. Never disable identity checks to work around setup errors.
 
-Set `MCP_OWNER_CLERK_ID` to your personal Clerk user ID in both the application environment and the Convex backend. Only that account can issue MCP keys. The app requires no AI provider key. See [MCP setup](agent-tools.md).
+Set `MCP_OWNER_CLERK_ID` to your personal Clerk user ID in both the application environment and the Convex backend. Only that account, plus verified primary emails listed in `MCP_ALLOWED_EMAILS`, can issue MCP keys. The app requires no AI provider key. See [MCP setup](agent-tools.md).
 
 ## Inject settings into commands
 

@@ -21,7 +21,8 @@ Supply these settings through the service's Environment configuration:
 - `NEXT_PUBLIC_CONVEX_URL`
 - `NEXT_PUBLIC_CONVEX_SITE_URL`
 - `CLERK_SECRET_KEY`
-- `MCP_OWNER_CLERK_ID`
+- `MCP_OWNER_CLERK_ID` (optional)
+- `MCP_ALLOWED_EMAILS` (optional, comma-separated verified primary emails)
 
 Only the three `NEXT_PUBLIC_*` settings are build arguments. Private keys are supplied at runtime and never passed to image construction. The image supplies its own `PDF_NODE_BINARY`, `TEX_TOOLS_DIR` and `DATA_DIR`; workstation paths must not be copied into these settings.
 
@@ -33,7 +34,7 @@ The service uses Dokploy's existing GitHub connection for the private `mgamergo/
 
 The persistent development box remains separate from the deployed service. Do not destroy it or modify unrelated Dokploy services as part of redeployment.
 
-Set `MCP_OWNER_CLERK_ID` in both the app runtime and Convex backend before creating keys. Deploy Convex functions and schema before the application. No AI provider environment variables are required. This code change does not deploy either service.
+Set `MCP_OWNER_CLERK_ID` and, to share access, `MCP_ALLOWED_EMAILS` in both the app runtime and Convex backend before creating keys. With neither set, MCP is disabled. Deploy Convex functions and schema before the application. No AI provider environment variables are required. This code change does not deploy either service.
 
 ## Changes required for the Overleaf-only release
 
@@ -45,12 +46,13 @@ Before rebuilding the app, deploy Convex separately from this revision. Securely
 bun install --frozen-lockfile
 # CONVEX_DEPLOY_KEY must already be injected securely; never commit it.
 bunx convex env set MCP_OWNER_CLERK_ID <your-clerk-user-id>
+bunx convex env set MCP_ALLOWED_EMAILS "friend@example.com,other@example.com" # optional
 bunx convex deploy
 ```
 
 These commands change the backend and must be run by the operator. Preserve `CLERK_JWT_ISSUER_DOMAIN` on that backend, matching the Clerk application's issuer domain. The deploy key selects its associated deployment, even if the hosted app uses development accounts. Do not create a new deployment or point Dokploy to a test backend.
 
-Then deploy the current `dev` commit manually in Dokploy and verify the new build actually becomes healthy. Missing `MCP_OWNER_CLERK_ID` makes compose interpolation fail before the build; the previous container can remain live. Pushes alone do not deploy this service.
+Then deploy the current `dev` commit manually in Dokploy and verify the new build actually becomes healthy. Missing required settings make compose interpolation fail before the build; the previous container can remain live. `MCP_OWNER_CLERK_ID` and `MCP_ALLOWED_EMAILS` are optional for Compose. Pushes alone do not deploy this service.
 
 ## Check Compose interpolation without provider settings
 

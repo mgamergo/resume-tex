@@ -2,21 +2,27 @@ import { randomBytes, createHash } from "node:crypto";
 import { ConvexHttpClient } from "convex/browser";
 import { makeFunctionReference } from "convex/server";
 import { z } from "zod";
+import { currentUser } from "@clerk/nextjs/server";
 import { scope, failure, readJson } from "@/lib/server/request";
 import { convexOperation } from "@/lib/server/convex-errors";
 import { createConvexFetch } from "@/lib/server/convex-fetch";
 import { DomainError } from "@/lib/core/model";
+import { isMcpOwner, mcpAllowed } from "@/lib/core/mcp-access";
 export const runtime = "nodejs";
+async function mayUseMcp(owner: string) {
+  if (isMcpOwner(owner)) return true;
+  // Mirrors Convex, which only sees the primary email in the Clerk JWT.
+  const primary = (await currentUser())?.primaryEmailAddress;
+  return mcpAllowed({
+    subject: owner,
+    email: primary?.emailAddress,
+    emailVerified: primary?.verification?.status === "verified",
+  });
+}
 async function keyClient(request: Request) {
   const { owner, token } = await scope(request);
-  if (
-    !process.env.MCP_OWNER_CLERK_ID ||
-    owner !== process.env.MCP_OWNER_CLERK_ID
-  )
-    throw new DomainError(
-      "MCP access is restricted to the configured owner",
-      403,
-    );
+  if (!(await mayUseMcp(owner)))
+    throw new DomainError("MCP access is restricted to allowed accounts", 403);
   if (!token || !process.env.NEXT_PUBLIC_CONVEX_URL)
     throw new DomainError("Authentication configuration unavailable", 503);
   const client = new ConvexHttpClient(process.env.NEXT_PUBLIC_CONVEX_URL, {
