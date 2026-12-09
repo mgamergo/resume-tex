@@ -25,7 +25,9 @@ test("real accounts isolate resumes, revisions and PDFs; stale saves conflict an
     const anonymous = await request.get("/api/workspace");
     expect(anonymous.status()).toBe(401);
     await signIn(page);
-    expect((await page.request.get("/api/mcp/keys")).status()).toBe(403);
+    const keyList = await page.request.get("/api/mcp/keys");
+    expect(keyList.status()).toBe(200);
+    expect(await keyList.json()).toEqual({ keys: [], canIssue: false });
     expect(
       (
         await page.request.post("/api/mcp/keys", {

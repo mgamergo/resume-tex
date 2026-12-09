@@ -31,12 +31,13 @@ async function keyClient(request: Request) {
 }
 export async function GET(request: Request) {
   try {
-    const { client } = await keyClient(request);
+    const { client, owner } = await keyClient(request);
     return Response.json(
       {
         keys: await convexOperation("query", () =>
           client.query(makeFunctionReference<"query">("workspace:keys"), {}),
         ),
+        canIssue: await mayUseMcp(owner),
       },
       { headers: { "Cache-Control": "private, no-store" } },
     );
