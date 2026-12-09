@@ -353,8 +353,9 @@ async function agentOwner(ctx: Ctx, apiKey: string) {
 }
 export const keys = query({
   args: {},
+  // Listing and revoking stay available after access is removed, so users can always clean up their keys.
   handler: async (ctx) => {
-    const { owner } = await personalOwner(ctx);
+    const owner = await ownerOf(ctx);
     const rows = await ctx.db
       .query("mcpKeys")
       .withIndex("by_owner", (q) => q.eq("owner", owner))
@@ -400,7 +401,7 @@ export const issueKey = mutation({
 export const revokeKey = mutation({
   args: { id: v.id("mcpKeys") },
   handler: async (ctx, args) => {
-    const { owner } = await personalOwner(ctx);
+    const owner = await ownerOf(ctx);
     const key = await ctx.db.get(args.id);
     if (!key || key.owner !== owner) denied("Key not found", 404);
     await ctx.db.delete(args.id);

@@ -16,7 +16,7 @@ describe("MCP access allowlist", () => {
       "a@x.com",
       "b@y.com",
     ]);
-    expect(allowedEmails(undefined).size).toBe(0);
+    expect(allowedEmails("").size).toBe(0);
   });
   test("allows the owner ID or a verified allowlisted email only", () => {
     process.env.MCP_OWNER_CLERK_ID = "user_owner";

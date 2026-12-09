@@ -162,9 +162,12 @@ describe("manual source and agent authorization", () => {
     expect(await authenticate()).toEqual({ owner: "friend" });
     vi.stubEnv("MCP_ALLOWED_EMAILS", "other@example.com");
     await expect(authenticate()).rejects.toThrow("Invalid or expired");
-    await expect(friend.query(app.api.workspace.keys, {})).rejects.toThrow(
-      "restricted",
-    );
+    await expect(
+      friend.mutation(app.api.workspace.issueKey, { payload: keyPayload }),
+    ).rejects.toThrow("restricted");
+    const [stale] = await friend.query(app.api.workspace.keys, {});
+    await friend.mutation(app.api.workspace.revokeKey, { id: stale.id });
+    expect(await friend.query(app.api.workspace.keys, {})).toHaveLength(0);
   });
   it("stores only the key hash and never accepts the stored hash as a credential", async () => {
     const { t, owner, issue, read } = fixture();
@@ -240,7 +243,7 @@ describe("manual source and agent authorization", () => {
     });
     await expect(
       other.mutation(app.api.workspace.revokeKey, { id: key.id }),
-    ).rejects.toThrow("restricted");
+    ).rejects.toThrow("Key not found");
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(Date.now() + 2 * 86400000);
     await expect(read("list")).rejects.toThrow("Invalid or expired");

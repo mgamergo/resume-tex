@@ -38,7 +38,7 @@ Set `MCP_OWNER_CLERK_ID` and, to share access, `MCP_ALLOWED_EMAILS` in both the 
 
 ## Changes required for the Overleaf-only release
 
-Add only `MCP_OWNER_CLERK_ID` to Dokploy. Its value is the personal `user_…` ID from Clerk Dashboard → Users → your account, matching the existing Clerk application. It is not a key. Remove `AI_BASE_URL`, `AI_MODEL`, and `AI_API_KEY`; there is no provider code. Keep `APP_ORIGIN`, all three existing `NEXT_PUBLIC_*` values, and `CLERK_SECRET_KEY`. No MCP credential or Convex deployment key belongs in Dokploy.
+Add `MCP_OWNER_CLERK_ID` to Dokploy, plus `MCP_ALLOWED_EMAILS` if you share access. Its value is the personal `user_…` ID from Clerk Dashboard → Users → your account, matching the existing Clerk application. It is not a key. Remove `AI_BASE_URL`, `AI_MODEL`, and `AI_API_KEY`; there is no provider code. Keep `APP_ORIGIN`, all three existing `NEXT_PUBLIC_*` values, and `CLERK_SECRET_KEY`. No MCP credential or Convex deployment key belongs in Dokploy.
 
 Before rebuilding the app, deploy Convex separately from this revision. Securely inject `CONVEX_DEPLOY_KEY` for the **exact existing deployment** referenced by Dokploy's `NEXT_PUBLIC_CONVEX_URL`. Get its deploy key from that deployment's Convex Dashboard settings. In a clean checkout without anonymous test configuration, run:
 

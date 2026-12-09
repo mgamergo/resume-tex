@@ -21,19 +21,17 @@ async function mayUseMcp(owner: string) {
 }
 async function keyClient(request: Request) {
   const { owner, token } = await scope(request);
-  if (!(await mayUseMcp(owner)))
-    throw new DomainError("MCP access is restricted to allowed accounts", 403);
   if (!token || !process.env.NEXT_PUBLIC_CONVEX_URL)
     throw new DomainError("Authentication configuration unavailable", 503);
   const client = new ConvexHttpClient(process.env.NEXT_PUBLIC_CONVEX_URL, {
     fetch: createConvexFetch(),
   });
   client.setAuth(token);
-  return client;
+  return { client, owner };
 }
 export async function GET(request: Request) {
   try {
-    const client = await keyClient(request);
+    const { client } = await keyClient(request);
     return Response.json(
       {
         keys: await convexOperation("query", () =>
@@ -48,7 +46,7 @@ export async function GET(request: Request) {
 }
 export async function POST(request: Request) {
   try {
-    const client = await keyClient(request);
+    const { client, owner } = await keyClient(request);
     const input = z
       .discriminatedUnion("op", [
         z
@@ -71,6 +69,12 @@ export async function POST(request: Request) {
       );
       return Response.json({ ok: true });
     }
+    // Revoking only needs sign-in so users can always remove their own keys.
+    if (!(await mayUseMcp(owner)))
+      throw new DomainError(
+        "MCP access is restricted to allowed accounts",
+        403,
+      );
     const secret = `rtx_${randomBytes(32).toString("hex")}`;
     const key = await convexOperation("mutation", () =>
       client.mutation(makeFunctionReference<"mutation">("workspace:issueKey"), {
