@@ -3,6 +3,8 @@ import { v } from "convex/values";
 export default defineSchema({
   mcpKeys: defineTable({
     owner: v.string(),
+    // Allowlisted email that authorized issuance; absent for owner-ID keys.
+    email: v.optional(v.string()),
     keyHash: v.string(),
     label: v.string(),
     prefix: v.string(),

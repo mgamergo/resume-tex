@@ -22,18 +22,17 @@ export function McpKeys() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [canIssue, setCanIssue] = useState(false);
   async function load() {
     setLoading(true);
     setError("");
     try {
-      setKeys(
-        (
-          await api(
-            "/api/mcp/keys",
-            z.object({ keys: z.array(agentKeySchema) }),
-          )
-        ).keys,
+      const result = await api(
+        "/api/mcp/keys",
+        z.object({ keys: z.array(agentKeySchema), canIssue: z.boolean() }),
       );
+      setKeys(result.keys);
+      setCanIssue(result.canIssue);
     } catch (reason) {
       setError(
         reason instanceof Error ? reason.message : "Could not load MCP keys",
@@ -134,27 +133,30 @@ export function McpKeys() {
           <p role="status">Loading keys…</p>
         ) : (
           <>
-            <form
-              onSubmit={(event) => {
-                event.preventDefault();
-                void issue();
-              }}
-            >
-              <label htmlFor="key-label">Agent name</label>
-              <div className="key-create">
-                <Input
-                  id="key-label"
-                  maxLength={60}
-                  value={label}
-                  onChange={(event) => setLabel(event.target.value)}
-                  placeholder="My coding agent"
-                  disabled={busy}
-                />
-                <Button disabled={busy || !label.trim()} type="submit">
-                  Create key
-                </Button>
-              </div>
-            </form>
+            {!canIssue && <p>MCP access is restricted to allowed accounts.</p>}
+            {canIssue && (
+              <form
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void issue();
+                }}
+              >
+                <label htmlFor="key-label">Agent name</label>
+                <div className="key-create">
+                  <Input
+                    id="key-label"
+                    maxLength={60}
+                    value={label}
+                    onChange={(event) => setLabel(event.target.value)}
+                    placeholder="My coding agent"
+                    disabled={busy}
+                  />
+                  <Button disabled={busy || !label.trim()} type="submit">
+                    Create key
+                  </Button>
+                </div>
+              </form>
+            )}
             {secret && (
               <div className="key-secret">
                 <label htmlFor="mcp-secret">
@@ -193,7 +195,7 @@ export function McpKeys() {
                 </li>
               ))}
             </ul>
-            {!keys.length && !error && (
+            {canIssue && !keys.length && !error && (
               <p>No connected agents. Create a key to connect one.</p>
             )}
           </>

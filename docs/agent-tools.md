@@ -4,9 +4,15 @@ Resume TeX is a LaTeX editor. Your external agent finds job listings and reads j
 
 ## Create a key
 
-Set `MCP_OWNER_CLERK_ID` to your Clerk user ID in both the application and its Convex deployment. Deploy the current Convex schema/functions first. See [deployment steps](deployment.md). Missing configuration disables MCP; other signed-in accounts cannot issue keys.
+Set `MCP_OWNER_CLERK_ID` to your Clerk user ID in both the application and its Convex deployment. Deploy the current Convex schema/functions first. See [deployment steps](deployment.md). Other signed-in accounts cannot issue keys unless allowlisted. With neither setting, MCP is disabled.
 
-Sign in as that owner, open **MCP** in the header settings, enter an agent name, and choose **Create key**. Copy the secret once. Only its SHA-256 hash is stored; later visits show its prefix. Keys expire after 90 days. **Revoke** immediately denies subsequent tool calls and PDF reads. Keep keys in your agent's secret store or process environment, never in Git.
+### Give friends access
+
+Set `MCP_ALLOWED_EMAILS` to a comma-separated list, for example `friend@example.com,other@example.com`, in both the application and Convex. Matching ignores case and surrounding spaces. An account qualifies only when its **primary** Clerk email is verified and listed. Each person gets their own keys and only sees their own resumes.
+
+Convex reads the email from the Clerk `convex` JWT template, so that template must include the `email` and `email_verified` claims. Clerk's Convex preset includes both. Removing an email from the list immediately stops that person's existing keys. They can still list and revoke their own keys. Keys continue to work after the account changes its email until they expire or are revoked.
+
+Sign in as an allowed account, open **MCP** in the header settings, enter an agent name, and choose **Create key**. Copy the secret once. Only its SHA-256 hash is stored; later visits show its prefix. Keys expire after 90 days. **Revoke** immediately denies subsequent tool calls and PDF reads. Keep keys in your agent's secret store or process environment, never in Git.
 
 The Streamable HTTP endpoint is `https://resume-tex.buildwithkuro.tech/api/mcp`. Send `Authorization: Bearer <key>`. This uses configured bearer headers rather than OAuth discovery.
 

@@ -1,5 +1,9 @@
 # Logbook
 
+## 2026-12-09 — MCP access for allowlisted emails
+
+Added optional `MCP_ALLOWED_EMAILS` (comma-separated, case-insensitive) alongside `MCP_OWNER_CLERK_ID`; both are optional in Compose and MCP is disabled when neither is set. Access requires the listed email to be the account's verified primary Clerk email, so Convex can check it from the `convex` JWT `email`/`email_verified` claims rather than calling Clerk. Keys store the authorizing email, so removing it from the list stops existing keys without a DB edit. Trade-off: a user who changes primary email keeps old keys until expiry or revocation. Set the variable in both Dokploy and Convex, and deploy Convex (adds optional `mcpKeys.email`) before the app.
+
 ## 2026-11-15 — Compose provider-variable failure audited
 
 Fetched origin/dev at b5f53d4 and checked the exact Git versions of Compose, Dockerfile, env example, startup, Next config and package scripts. None contains AI_* references or required provider interpolations; application/runtime code also has none. The verification script only unsets the obsolete variables. No runtime change was needed. A deployment error naming them comes from a different revision or Compose configuration; Dokploy was not accessed.

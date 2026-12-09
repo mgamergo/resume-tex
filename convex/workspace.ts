@@ -22,6 +22,12 @@ import schema from "./schema";
 import { createDocumentSchema, saveDocumentSchema } from "../lib/core/mcp";
 import { templates } from "../lib/core/templates";
 import {
+  allowedEmails,
+  allowlistedEmail,
+  isMcpOwner,
+  mcpAllowed,
+} from "../lib/core/mcp-access";
+import {
   resumeSchema,
   resumeSummarySchema,
   revisionSchema,
@@ -317,12 +323,15 @@ function denied(message = "Invalid or expired MCP key", status = 401): never {
 }
 async function personalOwner(ctx: Ctx) {
   const owner = await ownerOf(ctx);
-  if (
-    !process.env.MCP_OWNER_CLERK_ID ||
-    owner !== process.env.MCP_OWNER_CLERK_ID
-  )
-    denied("MCP access is restricted to the configured owner", 403);
-  return owner;
+  const identity = await ctx.auth.getUserIdentity();
+  const access = {
+    subject: owner,
+    email: identity?.email,
+    emailVerified: identity?.emailVerified,
+  };
+  if (!mcpAllowed(access))
+    denied("MCP access is restricted to allowed accounts", 403);
+  return { owner, email: allowlistedEmail(access) ?? undefined };
 }
 async function agentOwner(ctx: Ctx, apiKey: string) {
   if (!/^rtx_[a-f0-9]{64}$/.test(apiKey)) denied();
@@ -334,16 +343,19 @@ async function agentOwner(ctx: Ctx, apiKey: string) {
   if (
     !key ||
     key.expiresAt <= Date.now() ||
-    !process.env.MCP_OWNER_CLERK_ID ||
-    key.owner !== process.env.MCP_OWNER_CLERK_ID
+    !(
+      isMcpOwner(key.owner) ||
+      (key.email !== undefined && allowedEmails().has(key.email))
+    )
   )
     denied();
   return key.owner;
 }
 export const keys = query({
   args: {},
+  // Listing and revoking stay available after access is removed, so users can always clean up their keys.
   handler: async (ctx) => {
-    const owner = await personalOwner(ctx);
+    const owner = await ownerOf(ctx);
     const rows = await ctx.db
       .query("mcpKeys")
       .withIndex("by_owner", (q) => q.eq("owner", owner))
@@ -360,7 +372,7 @@ export const keys = query({
 export const issueKey = mutation({
   args: { payload: v.string() },
   handler: async (ctx, args) => {
-    const owner = await personalOwner(ctx);
+    const { owner, email } = await personalOwner(ctx);
     const input = keySchema.parse(JSON.parse(args.payload));
     const now = Date.now();
     if (input.expiresAt <= now || input.expiresAt > now + 366 * 86400000)
@@ -374,6 +386,7 @@ export const issueKey = mutation({
     const id = await ctx.db.insert("mcpKeys", {
       ...input,
       owner,
+      email,
       createdAt: now,
     });
     return {
@@ -388,7 +401,7 @@ export const issueKey = mutation({
 export const revokeKey = mutation({
   args: { id: v.id("mcpKeys") },
   handler: async (ctx, args) => {
-    const owner = await personalOwner(ctx);
+    const owner = await ownerOf(ctx);
     const key = await ctx.db.get(args.id);
     if (!key || key.owner !== owner) denied("Key not found", 404);
     await ctx.db.delete(args.id);
